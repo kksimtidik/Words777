@@ -1,0 +1,268 @@
+
+body {
+  background-color: #f0f4f8;
+  text-align: center;
+  font-family: sans-serif;
+  padding: 40px 20px;
+  color: #222;
+}
+
+h1 {
+  color: #2563eb;
+}
+
+button {
+  background-color: #2563eb;
+  color: white;
+  border: none;
+  padding: 14px 20px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 16px;
+  margin: 4px;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+
+input {
+  display: block;
+  width: min(280px, 85%);
+  box-sizing: border-box;
+  margin: 12px auto;
+  padding: 13px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+/* チャプター選択 */
+#groupButtons {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  max-width: 650px;
+  margin: 30px auto;
+}
+
+.groupCard {
+  background: white;
+  padding: 15px;
+  border-radius: 12px;
+  border: 1px solid #ddd;
+}
+
+.groupCard h3 {
+  margin-top: 5px;
+}
+
+.groupCard button {
+  width: 90%;
+  margin: 5px auto;
+}
+
+.progressBar {
+  height: 12px;
+  background: #e2e8f0;
+  border-radius: 20px;
+  overflow: hidden;
+  margin: 10px 0;
+}
+
+.progressFill {
+  height: 100%;
+  background: #22c55e;
+  transition: width 0.3s;
+}
+
+.progressText {
+  font-size: 14px;
+  color: #475569;
+}
+
+.weakButton {
+  background-color: #dc6b35;
+}
+
+.grayButton {
+  background-color: #64748b;
+}
+
+/* テスト画面 */
+#question {
+  font-size: 40px;
+  margin: 35px 0;
+}
+
+#choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  max-width: 500px;
+  margin: 20px auto;
+}
+
+#choices button {
+  min-height: 65px;
+  background-color: white;
+  color: #222;
+  border: 1px solid #ccc;
+  font-size: 16px;
+}
+
+#choices button.correct {
+  background-color: #b7f0c1;
+}
+
+#choices button.incorrect {
+  background-color: #ffc5c5;
+}
+
+#feedback {
+  font-size: 20px;
+  font-weight: bold;
+  min-height: 24px;
+}
+
+#homeButton {
+  margin-top: 20px;
+}
+
+/* 解答履歴 */
+#resultScreen {
+  max-width: 650px;
+  margin: 0 auto;
+}
+
+#resultScore {
+  font-size: 18px;
+  font-weight: bold;
+}
+
+#resultButtons {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 25px auto;
+  flex-wrap: wrap;
+}
+
+#historyList {
+  max-width: 600px;
+  margin: 25px auto;
+  text-align: left;
+}
+
+.historyItem {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  background-color: white;
+  padding: 14px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  border: 1px solid #ddd;
+}
+
+.historyWord {
+  font-weight: bold;
+  font-size: 17px;
+}
+
+.historyJapanese {
+  color: #555;
+  margin-top: 5px;
+}
+
+.historyStatus {
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.historyStatus.correct {
+  color: green;
+}
+
+.historyStatus.incorrect {
+  color: red;
+}
+
+/* 単語一覧 */
+#wordListScreen {
+  max-width: 750px;
+  margin: 0 auto;
+}
+
+#wordList {
+  margin: 25px auto;
+  text-align: left;
+}
+
+.wordListItem {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 15px;
+  margin-bottom: 6px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+}
+
+.wordListEnglish {
+  font-weight: bold;
+}
+
+.wordListJapanese {
+  color: #444;
+  margin-top: 4px;
+}
+
+.wordListPoints {
+  font-weight: bold;
+  min-width: 45px;
+  text-align: center;
+}
+
+#wordListHomeButton {
+  margin: 20px;
+}
+
+@media (max-width: 500px) {
+  body {
+    padding: 25px 12px;
+  }
+
+  #groupButtons {
+    grid-template-columns: 1fr;
+  }
+
+  #choices {
+    gap: 6px;
+  }
+
+  #choices button {
+    min-height: 55px;
+    font-size: 13px;
+    padding: 6px;
+  }
+
+  .historyItem {
+    padding: 10px;
+  }
+
+  .historyWord {
+    font-size: 15px;
+  }
+
+  .wordListItem {
+    padding: 10px;
+  }
+
+  .wordListPoints {
+    min-width: 35px;
+  }
+}

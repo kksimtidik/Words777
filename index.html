@@ -1,0 +1,110 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Words777</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ログイン画面 -->
+  <div id="loginScreen">
+    <h1>Words777</h1>
+    <h2>ログイン</h2>
+
+    <input
+      type="text"
+      id="usernameInput"
+      placeholder="ユーザー名"
+      autocomplete="username"
+    >
+
+    <input
+      type="password"
+      id="passwordInput"
+      placeholder="パスワード"
+      autocomplete="current-password"
+    >
+
+    <div>
+      <button id="loginButton">ログイン</button>
+      <button id="signupButton">新規登録</button>
+    </div>
+
+    <p id="loginMessage"></p>
+  </div>
+
+  <!-- チャプター選択画面 -->
+  <div id="homeScreen" hidden>
+    <h1>Words777</h1>
+    <h2>学習する範囲を選んでください</h2>
+    <p>各チャプター111単語</p>
+
+    <button id="weakAllButton" class="weakButton">
+      全チャプターの苦手単語を復習
+    </button>
+
+    <div id="groupButtons"></div>
+  </div>
+
+  <!-- 単語一覧画面 -->
+  <div id="wordListScreen" hidden>
+    <h1>Words777</h1>
+    <h2 id="wordListTitle">単語一覧</h2>
+    <p id="wordListProgress"></p>
+
+    <div id="wordList"></div>
+
+    <button id="wordListHomeButton" class="grayButton">
+      チャプター選択に戻る
+    </button>
+  </div>
+
+  <!-- テスト画面 -->
+  <div id="quizScreen" hidden>
+    <h1>Words777</h1>
+
+    <p id="quizMode"></p>
+    <p id="progress">第1問</p>
+    <p id="score">正解数：0</p>
+
+    <h2 id="question">英単語</h2>
+    <p>意味を選んでください</p>
+
+    <div id="choices"></div>
+
+    <p id="feedback"></p>
+
+    <button id="nextButton" hidden>次の問題へ</button>
+    <button id="homeButton" class="grayButton">
+      テストを終了する
+    </button>
+  </div>
+
+  <!-- 解答履歴画面 -->
+  <div id="resultScreen" hidden>
+    <h1>Words777</h1>
+    <h2 id="resultTitle">解答履歴</h2>
+
+    <p id="resultScore"></p>
+
+    <div id="resultButtons">
+      <button id="resultReviewButton">間違えた単語を復習</button>
+      <button id="resultHomeButton" class="grayButton">
+        終了する
+      </button>
+    </div>
+
+    <div id="historyList"></div>
+  </div>
+
+  <!-- JavaScript -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase.js"></script>
+  <script src="words.js"></script>
+  <script src="script.js"></script>
+
+</body>
+</html>
