@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -39,27 +38,123 @@
   <!-- チャプター選択画面 -->
   <div id="homeScreen" hidden>
     <h1>Words777</h1>
+
+    <!-- ユーザー情報 -->
+    <div id="userInfo">
+      <span id="displayUsername">ユーザー名</span>
+
+      <div id="levelInfo">
+        <span id="displayLevel">Lv.1</span>
+        <div id="levelProgressBar">
+          <div id="levelProgressFill"></div>
+        </div>
+      </div>
+
+      <button id="settingsButton" class="grayButton">
+        設定
+      </button>
+    </div>
+
     <h2>学習する範囲を選んでください</h2>
     <p>各チャプター111単語</p>
 
+    <!-- ランキング -->
+    <div id="leaderboardSection">
+      <h2>ランキング</h2>
+
+      <div id="leaderboardTabs">
+        <button class="leaderboardTab active" data-type="level">
+          レベル
+        </button>
+        <button class="leaderboardTab" data-type="daily">
+          今日
+        </button>
+        <button class="leaderboardTab" data-type="monthly">
+          今月
+        </button>
+      </div>
+
+      <p id="leaderboardMessage"></p>
+      <div id="leaderboardList"></div>
+    </div>
+
+    <!-- チャプター一覧 -->
+    <div id="groupButtons"></div>
+
+    <!-- 全チャプターの苦手単語 -->
     <button id="weakAllButton" class="weakButton">
       全チャプターの苦手単語を復習
     </button>
+  </div>
 
-    <div id="groupButtons"></div>
+  <!-- 設定画面 -->
+  <div id="settingsScreen" hidden>
+    <h1>設定</h1>
+
+    <div class="settingsSection">
+      <h2>アカウント情報</h2>
+      <p>現在のユーザー名</p>
+      <p id="settingsCurrentUsername">---</p>
+
+      <p>現在のレベル</p>
+      <p id="settingsCurrentLevel">Lv.1</p>
+    </div>
+
+    <div class="settingsSection">
+      <h2>ユーザー名の変更</h2>
+
+      <input
+        type="text"
+        id="newUsernameInput"
+        placeholder="新しいユーザー名"
+        autocomplete="off"
+      >
+
+      <button id="changeUsernameButton">
+        ユーザー名を変更
+      </button>
+
+      <p id="usernameChangeMessage"></p>
+    </div>
+
+    <div class="settingsSection">
+      <h2>ログアウト</h2>
+
+      <button id="logoutButton" class="grayButton">
+        ログアウト
+      </button>
+    </div>
+
+    <div class="settingsSection">
+      <h2>アカウント削除</h2>
+
+      <p>
+        アカウントを削除すると、学習記録やポイントなども
+        削除されます。この操作は取り消せません。
+      </p>
+
+      <button id="deleteAccountButton" class="dangerButton">
+        アカウントを削除
+      </button>
+
+      <p id="deleteAccountMessage"></p>
+    </div>
+
+    <button id="settingsHomeButton" class="grayButton">
+      チャプター選択に戻る
+    </button>
   </div>
 
   <!-- 単語一覧画面 -->
   <div id="wordListScreen" hidden>
     <h1>Words777</h1>
+    <button id="wordListHomeButton" class="grayButton">
+      チャプター選択に戻る
+    </button>
     <h2 id="wordListTitle">単語一覧</h2>
     <p id="wordListProgress"></p>
 
     <div id="wordList"></div>
-
-    <button id="wordListHomeButton" class="grayButton">
-      チャプター選択に戻る
-    </button>
   </div>
 
   <!-- テスト画面 -->

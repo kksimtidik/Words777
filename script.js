@@ -1,4 +1,3 @@
-
 let currentWord;
 let remainingWords = [];
 let selectedWords = [];
@@ -17,25 +16,270 @@ let nextQuestionTimer = null;
 let currentMode = "normal";
 let pointsByWordId = new Map();
 
+let currentLeaderboardType = "level";
+
+// 正解音の再生位置
+let correctSoundStreak = 0;
+
+// GarageBandで作った正解音
+const CORRECT_SOUND_PATH = "sounds/正解音.mp3";
+
+// GarageBandの設定
+const CORRECT_SOUND_BPM = 220;
+const CORRECT_SOUND_BEATS_PER_BAR = 4;
+const CORRECT_SOUND_BARS = 8;
+
+// 220 BPM・4/4拍子の1小節の長さ（秒）
+const CORRECT_SOUND_BAR_DURATION =
+  (60 / CORRECT_SOUND_BPM) * CORRECT_SOUND_BEATS_PER_BAR;
+
+// Web Audio API
+let correctSoundContext = null;
+let correctSoundBuffer = null;
+let correctSoundLoadPromise = null;
+let currentCorrectSoundSource = null;
+
 // Supabase接続
 const supabaseClient = window.words777Supabase;
 
-// 正解音・不正解音
-const correctSound = new Audio("sounds/正解音.mp3");
+// 不正解音
 const wrongSound = new Audio("sounds/不正解音.mp3");
 
-correctSound.volume = 0.7;
 wrongSound.volume = 1.0;
 
-function playCorrectSound() {
-  correctSound.currentTime = 0;
-  correctSound.play().catch(error => {
-    console.error("正解音の再生エラー:", error);
-  });
+// ------------------------------------
+// 正解音の読み込み
+// ------------------------------------
+
+async function loadCorrectSound() {
+  // すでに読み込み済みなら何もしない
+  if (correctSoundBuffer) {
+    return correctSoundBuffer;
+  }
+
+  // 読み込み中なら同じ処理を待つ
+  if (correctSoundLoadPromise) {
+    return correctSoundLoadPromise;
+  }
+
+  correctSoundLoadPromise = (async function() {
+    try {
+      // Web Audio APIを準備
+      if (!correctSoundContext) {
+        const AudioContextClass =
+          window.AudioContext || window.webkitAudioContext;
+
+        if (!AudioContextClass) {
+          throw new Error("Web Audio APIに対応していません。");
+        }
+
+        correctSoundContext = new AudioContextClass();
+      }
+
+      // MP3を読み込む
+      const response = await fetch(CORRECT_SOUND_PATH);
+
+      if (!response.ok) {
+        throw new Error(
+          "正解音を読み込めませんでした。ファイルの場所を確認してください。"
+        );
+      }
+
+      const audioData = await response.arrayBuffer();
+
+      // MP3をWeb Audio APIで扱える形式に変換
+      correctSoundBuffer =
+        await correctSoundContext.decodeAudioData(audioData);
+
+      // 8小節分の長さがあるか確認
+      const requiredDuration =
+        CORRECT_SOUND_BAR_DURATION * CORRECT_SOUND_BARS;
+
+      if (correctSoundBuffer.duration < requiredDuration) {
+        console.warn(
+          "正解音の長さが8小節分より短い可能性があります。",
+          "音声の長さ:",
+          correctSoundBuffer.duration,
+          "必要な長さ:",
+          requiredDuration
+        );
+      }
+
+      console.log(
+        "正解音を読み込みました。",
+        "音声の長さ:",
+        correctSoundBuffer.duration,
+        "秒"
+      );
+
+      return correctSoundBuffer;
+
+    } catch (error) {
+      console.error("正解音の読み込みエラー:", error);
+
+      // 失敗した場合は再読み込みできるようにする
+      correctSoundLoadPromise = null;
+
+      throw error;
+    }
+  })();
+
+  return correctSoundLoadPromise;
 }
+
+// ------------------------------------
+// 正解音を小節ごとに再生
+// ------------------------------------
+
+
+async function playCorrectSound() {
+  try {
+    // 正解音が読み込まれていなければ読み込む
+    if (!correctSoundBuffer) {
+      await loadCorrectSound();
+    }
+
+    if (!correctSoundContext || !correctSoundBuffer) {
+      return;
+    }
+
+    // AudioContextを再開
+    if (correctSoundContext.state === "suspended") {
+      await correctSoundContext.resume();
+    }
+
+    // 0〜7の順番で再生
+    const soundIndex =
+      correctSoundStreak % CORRECT_SOUND_BARS;
+
+    correctSoundStreak++;
+
+    // MP3全体を8等分
+    const barDuration =
+      correctSoundBuffer.duration / CORRECT_SOUND_BARS;
+
+    const startOffset =
+      soundIndex * barDuration;
+
+    const playDuration =
+      Math.min(
+        barDuration,
+        correctSoundBuffer.duration - startOffset
+      );
+
+    const now = correctSoundContext.currentTime;
+
+    // 前の音を短くフェードアウト
+    if (currentCorrectSoundSource) {
+      try {
+        const oldSource = currentCorrectSoundSource;
+
+        // 前の音のGainNodeを取得
+        const oldGain = oldSource.gainNode;
+
+        if (oldGain) {
+          oldGain.gain.cancelScheduledValues(now);
+          oldGain.gain.setValueAtTime(
+            oldGain.gain.value,
+            now
+          );
+          oldGain.gain.linearRampToValueAtTime(
+            0,
+            now + 0.015
+          );
+
+          oldSource.stop(now + 0.02);
+        } else {
+          oldSource.stop();
+        }
+      } catch (error) {
+        // すでに停止している場合は無視
+      }
+    }
+
+    // 音声ソース
+    const source =
+      correctSoundContext.createBufferSource();
+
+    source.buffer = correctSoundBuffer;
+
+    // 音量調整
+    const gainNode =
+      correctSoundContext.createGain();
+
+    source.connect(gainNode);
+    gainNode.connect(correctSoundContext.destination);
+
+    source.gainNode = gainNode;
+
+    currentCorrectSoundSource = source;
+
+    // フェードイン・フェードアウト
+    const fadeIn = 0.00;
+    const fadeOut = 0.001;
+
+    const fadeOutStart = Math.max(
+      fadeIn,
+      playDuration - fadeOut
+    );
+
+    gainNode.gain.setValueAtTime(0, now);
+
+    // 始まりを滑らかに
+    gainNode.gain.linearRampToValueAtTime(
+      0.7,
+      now + fadeIn
+    );
+
+    // 終わりを滑らかに
+    gainNode.gain.setValueAtTime(
+      0.7,
+      now + fadeOutStart
+    );
+
+    gainNode.gain.linearRampToValueAtTime(
+      0,
+      now + playDuration
+    );
+
+    source.onended = function() {
+      if (currentCorrectSoundSource === source) {
+        currentCorrectSoundSource = null;
+      }
+
+      source.disconnect();
+      gainNode.disconnect();
+    };
+
+    // 指定した小節を再生
+    source.start(
+      now,
+      startOffset,
+      playDuration
+    );
+
+    console.log(
+      "正解音:",
+      soundIndex + 1,
+      "番目の小節",
+      "再生位置:",
+      startOffset.toFixed(3),
+      "秒"
+    );
+
+  } catch (error) {
+    console.error("正解音の再生エラー:", error);
+  }
+}
+
+
+// ------------------------------------
+// 不正解音
+// ------------------------------------
 
 function playWrongSound() {
   wrongSound.currentTime = 0;
+
   wrongSound.play().catch(error => {
     console.error("不正解音の再生エラー:", error);
   });
@@ -45,7 +289,6 @@ function playWrongSound() {
 // 基本機能
 // ------------------------------------
 
-// 配列をランダムに並び替える
 function shuffle(array) {
   const result = [...array];
 
@@ -57,22 +300,87 @@ function shuffle(array) {
   return result;
 }
 
-// 単語の通し番号を取得
 function getWordId(word) {
   return words.indexOf(word) + 1;
 }
 
-// ポイントを取得
 function getPoints(word) {
   const id = getWordId(word);
   return pointsByWordId.get(id) ?? 6;
 }
 
 // ------------------------------------
+// ユーザー情報・レベル
+// ------------------------------------
+
+// ユーザー名とレベルを読み込む
+async function loadUserProfile() {
+  const {
+    data: { user },
+    error: userError
+  } = await supabaseClient.auth.getUser();
+
+  if (userError || !user) {
+    throw userError || new Error("ユーザー情報を取得できません。");
+  }
+
+  // ユーザー名
+  const username =
+    user.user_metadata?.username || "ユーザー";
+
+  // 経験値
+  const { data: stats, error: statsError } =
+    await supabaseClient
+      .from("user_stats")
+      .select("total_xp")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+  if (statsError) {
+    throw statsError;
+  }
+
+  const totalXP = Math.max(0, stats?.total_xp ?? 0);
+
+  // 100ポイントごとにレベルアップ
+  const level = Math.floor(totalXP / 100) + 1;
+
+  // 現在のレベル内での進捗（0〜99%）
+  const levelProgress = totalXP % 100;
+  const levelProgressFill = document.getElementById("levelProgressFill");
+
+  if (levelProgressFill) {
+    levelProgressFill.style.width = levelProgress + "%";
+  }
+
+  // ホーム画面
+  document.getElementById("displayUsername").textContent =
+    username;
+
+  document.getElementById("displayLevel").textContent =
+    "Lv." + level;
+
+  // 設定画面
+  document.getElementById("settingsCurrentUsername").textContent =
+    username;
+
+  document.getElementById("settingsCurrentLevel").textContent =
+    "Lv." + level;
+
+  // ユーザー名変更欄を空にする
+  document.getElementById("newUsernameInput").value = "";
+
+  return {
+    username,
+    totalXP,
+    level
+  };
+}
+
+// ------------------------------------
 // Supabaseのポイント管理
 // ------------------------------------
 
-// ポイントを読み込む
 async function loadWordProgress() {
   if (!supabaseClient) {
     throw new Error("Supabaseに接続できません。");
@@ -133,6 +441,350 @@ async function saveAnswer(word, isCorrect) {
 }
 
 // ------------------------------------
+// 設定画面
+// ------------------------------------
+
+// 設定画面を表示
+async function showSettingsScreen() {
+  document.getElementById("homeScreen").hidden = true;
+  document.getElementById("settingsScreen").hidden = false;
+
+  document.getElementById("usernameChangeMessage").textContent = "";
+  document.getElementById("deleteAccountMessage").textContent = "";
+
+  try {
+    await loadUserProfile();
+  } catch (error) {
+    console.error("ユーザー情報取得エラー:", error);
+  }
+}
+
+// 設定画面からホームに戻る
+document.getElementById("settingsHomeButton").addEventListener(
+  "click",
+  function() {
+    document.getElementById("settingsScreen").hidden = true;
+    showHomeScreen();
+  }
+);
+
+// 設定ボタン
+document.getElementById("settingsButton").addEventListener(
+  "click",
+  showSettingsScreen
+);
+
+// ------------------------------------
+// ユーザー名変更
+// ------------------------------------
+
+async function changeUsername() {
+  const input = document.getElementById("newUsernameInput");
+  const message = document.getElementById("usernameChangeMessage");
+
+  const username = input.value.trim().toLowerCase();
+
+  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+    message.textContent =
+      "ユーザー名は半角英数字と_で3〜20文字にしてください。";
+    message.style.color = "red";
+    return;
+  }
+
+  message.textContent = "変更中...";
+  message.style.color = "black";
+
+  const button = document.getElementById("changeUsernameButton");
+  button.disabled = true;
+
+  try {
+    const { data, error } =
+      await supabaseClient.functions.invoke("username-auth", {
+        body: {
+          action: "change_username",
+          username: username
+        }
+      });
+
+    if (error) {
+      let details = null;
+
+      if (error.context && typeof error.context.json === "function") {
+        try {
+          details = await error.context.json();
+        } catch (e) {
+          console.error("エラー詳細の取得に失敗:", e);
+        }
+      }
+
+      throw new Error(
+        details?.error ||
+        error.message ||
+        "ユーザー名を変更できませんでした。"
+      );
+    }
+
+    if (data?.error) {
+      throw new Error(data.error);
+    }
+
+    message.textContent =
+      data?.message || "ユーザー名を変更しました！";
+
+    message.style.color = "green";
+
+    // 変更後のユーザー情報を再取得
+    await loadUserProfile();
+
+    // ランキングも更新
+    loadLeaderboard(currentLeaderboardType);
+
+  } catch (error) {
+    console.error("ユーザー名変更エラー:", error);
+
+    message.textContent =
+      error.message || "変更に失敗しました。";
+
+    message.style.color = "red";
+
+  } finally {
+    button.disabled = false;
+  }
+}
+
+document.getElementById("changeUsernameButton").addEventListener(
+  "click",
+  changeUsername
+);
+
+// ------------------------------------
+// ログアウト
+// ------------------------------------
+
+async function logout() {
+  if (!confirm("ログアウトしますか？")) {
+    return;
+  }
+
+  const button = document.getElementById("logoutButton");
+  button.disabled = true;
+
+  try {
+    const { error } = await supabaseClient.auth.signOut();
+
+    if (error) {
+      throw error;
+    }
+
+    pointsByWordId.clear();
+
+    showLoginScreen();
+
+    document.getElementById("passwordInput").value = "";
+    document.getElementById("loginMessage").textContent =
+      "ログアウトしました。";
+
+  } catch (error) {
+    console.error("ログアウトエラー:", error);
+    alert("ログアウトに失敗しました。");
+
+  } finally {
+    button.disabled = false;
+  }
+}
+
+document.getElementById("logoutButton").addEventListener(
+  "click",
+  logout
+);
+
+// ------------------------------------
+// アカウント削除
+// ------------------------------------
+
+async function deleteAccount() {
+  const firstConfirm = confirm(
+    "本当にアカウントを削除しますか？\n\n" +
+    "学習記録・ポイント・経験値なども削除されます。"
+  );
+
+  if (!firstConfirm) {
+    return;
+  }
+
+  const secondConfirm = confirm(
+    "この操作は取り消せません。\n" +
+    "本当に削除してよろしいですか？"
+  );
+
+  if (!secondConfirm) {
+    return;
+  }
+
+  const button = document.getElementById("deleteAccountButton");
+  const message = document.getElementById("deleteAccountMessage");
+
+  button.disabled = true;
+  message.textContent = "削除中...";
+  message.style.color = "black";
+
+  try {
+    const { data, error } =
+      await supabaseClient.functions.invoke("username-auth", {
+        body: {
+          action: "delete_account"
+        }
+      });
+
+    if (error) {
+      let details = null;
+
+      if (error.context && typeof error.context.json === "function") {
+        try {
+          details = await error.context.json();
+        } catch (e) {
+          console.error("エラー詳細の取得に失敗:", e);
+        }
+      }
+
+      throw new Error(
+        details?.error ||
+        error.message ||
+        "アカウントを削除できませんでした。"
+      );
+    }
+
+    if (data?.error) {
+      throw new Error(data.error);
+    }
+
+    // セッションを終了
+    await supabaseClient.auth.signOut();
+
+    pointsByWordId.clear();
+
+    message.textContent = "アカウントを削除しました。";
+    message.style.color = "green";
+
+    alert("アカウントを削除しました。");
+
+    showLoginScreen();
+
+    document.getElementById("usernameInput").value = "";
+    document.getElementById("passwordInput").value = "";
+    document.getElementById("loginMessage").textContent = "";
+
+  } catch (error) {
+    console.error("アカウント削除エラー:", error);
+
+    message.textContent =
+      error.message || "削除に失敗しました。";
+
+    message.style.color = "red";
+
+  } finally {
+    button.disabled = false;
+  }
+}
+
+document.getElementById("deleteAccountButton").addEventListener(
+  "click",
+  deleteAccount
+);
+
+// ------------------------------------
+// ランキング
+// ------------------------------------
+
+async function loadLeaderboard(type = currentLeaderboardType) {
+  currentLeaderboardType = type;
+
+  const list = document.getElementById("leaderboardList");
+  const message = document.getElementById("leaderboardMessage");
+
+  const tabs = document.querySelectorAll(".leaderboardTab");
+
+  tabs.forEach(tab => {
+    tab.classList.toggle(
+      "active",
+      tab.dataset.type === type
+    );
+  });
+
+  list.innerHTML = "";
+  message.textContent = "ランキングを読み込み中...";
+
+  try {
+    const { data, error } =
+      await supabaseClient.rpc("get_leaderboard", {
+        p_type: type
+      });
+
+    if (error) {
+      throw error;
+    }
+
+    // 今日・今月のランキングは0ポイント以下を除外
+    const displayData =
+      type === "daily" || type === "monthly"
+        ? data.filter(item => Number(item.points) > 0)
+        : data;
+
+    if (!displayData || displayData.length === 0) {
+      message.textContent = "ランキングデータがありません。";
+      return;
+    }
+
+    message.textContent = "";
+
+    displayData.forEach((item, index) => {
+      const row = document.createElement("div");
+      row.className = "leaderboardItem";
+
+      const rank = document.createElement("div");
+      rank.className = "leaderboardRank";
+
+      // 日間・月間は除外後の順位を詰めて表示
+      rank.textContent =
+        (type === "level" ? item.rank : index + 1) + "位";
+
+      const username = document.createElement("div");
+      username.className = "leaderboardUsername";
+      username.textContent = item.username;
+
+      const points = document.createElement("div");
+      points.className = "leaderboardPoints";
+
+      if (type === "level") {
+        points.textContent =
+          "Lv." + item.level;
+      } else {
+        points.textContent = item.points + " pt";
+      }
+
+      row.appendChild(rank);
+      row.appendChild(username);
+      row.appendChild(points);
+
+      list.appendChild(row);
+    });
+
+  } catch (error) {
+    console.error("ランキング取得エラー:", error);
+
+    message.textContent =
+      "ランキングを読み込めませんでした。";
+  }
+}
+
+// ランキング切り替え
+document.querySelectorAll(".leaderboardTab").forEach(tab => {
+  tab.addEventListener("click", function() {
+    loadLeaderboard(this.dataset.type);
+  });
+});
+
+// ------------------------------------
 // チャプター選択画面
 // ------------------------------------
 
@@ -177,7 +829,7 @@ function createGroupButtons() {
     const progressText = document.createElement("p");
     progressText.className = "progressText";
     progressText.textContent =
-      "8ポイント以上：" + masteredCount + "/111 (" +
+      "習得単語：" + masteredCount + "/111 (" +
       percentage + "%)";
 
     const weakText = document.createElement("p");
@@ -241,10 +893,10 @@ function getPointColor(points) {
     4: "#91bdf2",
     5: "#c0d9f7",
     6: "#ffffff",
-    7: "#f8caca",
-    8: "#f19a9a",
-    9: "#e66b6b",
-    10: "#c93636"
+    7: "#ffc8c8",
+    8: "#ff8a8a",
+    9: "#ff7474",
+    10: "#ff6969"
   };
 
   return colors[points] || "#ffffff";
@@ -267,7 +919,7 @@ function showWordList(groupNumber) {
   }).length;
 
   document.getElementById("wordListProgress").textContent =
-    "8ポイント以上：" + masteredCount + "/111語";
+    "習得単語：" + masteredCount + "/111語";
 
   groupWords.forEach((word, index) => {
     const points = getPoints(word);
@@ -294,7 +946,7 @@ function showWordList(groupNumber) {
     pointArea.textContent = points + " pt";
 
     if (points <= 2 || points >= 10) {
-      pointArea.style.color = points <= 2 ? "white" : "white";
+      pointArea.style.color = "white";
     }
 
     item.appendChild(wordArea);
@@ -435,7 +1087,6 @@ function showQuestion() {
     modeNames[currentMode];
 
   // 日本語訳が重複しない選択肢を作る
-  // 選択肢は777語全体から取得する
   const shuffledWrongWords = shuffle(
     words.filter(word => word !== currentWord)
   );
@@ -517,6 +1168,8 @@ async function checkAnswer(selectedWord, selectedButton) {
   } else {
     playWrongSound();
 
+    correctSoundStreak = 0;
+
     if (selectedWord.english === "わからない") {
       document.getElementById("feedback").textContent =
         "正解は「" + currentWord.japanese + "」です！";
@@ -546,7 +1199,14 @@ async function checkAnswer(selectedWord, selectedButton) {
     const newPoints = await saveAnswer(currentWord, isCorrect);
 
     document.getElementById("feedback").textContent +=
-      "（" + newPoints + " pt）";
+      "（単語ポイント：" + newPoints + " pt）";
+
+    // 経験値・レベルも更新
+    try {
+      await loadUserProfile();
+    } catch (profileError) {
+      console.error("レベル更新エラー:", profileError);
+    }
 
   } catch (error) {
     console.error("ポイント保存エラー:", error);
@@ -659,6 +1319,14 @@ function startQuiz() {
   finished = false;
   answered = false;
 
+  // 新しいテストでは最初の音から始める
+  correctSoundStreak = 0;
+
+  // 正解音を先に読み込んでおく
+  loadCorrectSound().catch(error => {
+    console.error("正解音の事前読み込みに失敗:", error);
+  });
+
   document.getElementById("homeButton").textContent =
     "テストを終了して結果を見る";
 
@@ -686,6 +1354,9 @@ function startReview() {
   answered = false;
   isReviewing = true;
   currentMode = "review";
+
+  // 復習も最初の音から始める
+  correctSoundStreak = 0;
 
   document.getElementById("resultScreen").hidden = true;
   document.getElementById("quizScreen").hidden = false;
@@ -790,6 +1461,7 @@ document.addEventListener("keydown", function(event) {
 function showLoginScreen() {
   document.getElementById("loginScreen").hidden = false;
   document.getElementById("homeScreen").hidden = true;
+  document.getElementById("settingsScreen").hidden = true;
   document.getElementById("quizScreen").hidden = true;
   document.getElementById("resultScreen").hidden = true;
   document.getElementById("wordListScreen").hidden = true;
@@ -798,11 +1470,20 @@ function showLoginScreen() {
 function showHomeScreen() {
   document.getElementById("loginScreen").hidden = true;
   document.getElementById("homeScreen").hidden = false;
+  document.getElementById("settingsScreen").hidden = true;
   document.getElementById("quizScreen").hidden = true;
   document.getElementById("resultScreen").hidden = true;
   document.getElementById("wordListScreen").hidden = true;
 
   createGroupButtons();
+
+  // ユーザー情報を読み込む
+  loadUserProfile().catch(error => {
+    console.error("ユーザー情報取得エラー:", error);
+  });
+
+  // ランキングを読み込む
+  loadLeaderboard(currentLeaderboardType);
 }
 
 // ログイン・新規登録
@@ -862,6 +1543,11 @@ async function authenticate(action) {
 
     await loadWordProgress();
 
+    // 正解音を読み込んでおく
+    loadCorrectSound().catch(error => {
+      console.error("正解音の読み込みエラー:", error);
+    });
+
     message.textContent = "ログイン成功！";
     message.style.color = "green";
 
@@ -903,6 +1589,11 @@ async function initializeApp() {
     showLoginScreen();
     return;
   }
+
+  // 正解音を事前に読み込む
+  loadCorrectSound().catch(error => {
+    console.error("正解音の読み込みエラー:", error);
+  });
 
   const { data, error } = await supabaseClient.auth.getSession();
 

@@ -1,4 +1,3 @@
-
 body {
   background-color: #f0f4f8;
   text-align: center;
@@ -88,6 +87,74 @@ input {
 
 .grayButton {
   background-color: #64748b;
+}
+
+/* 全チャプターの苦手単語ボタン */
+#weakAllButton {
+  display: block;
+  margin: 25px auto 35px;
+}
+
+/* ランキング */
+#leaderboardSection {
+  max-width: 650px;
+  margin: 35px auto;
+  padding: 20px;
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 14px;
+  box-sizing: border-box;
+}
+
+#leaderboardTabs {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 15px 0;
+}
+
+.leaderboardTab {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.leaderboardTab.active {
+  background: #2563eb;
+  color: white;
+}
+
+#leaderboardList {
+  text-align: left;
+  margin-top: 15px;
+}
+
+.leaderboardItem {
+  display: grid;
+  grid-template-columns: 55px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  margin-bottom: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+}
+
+.leaderboardRank {
+  font-weight: bold;
+  text-align: center;
+}
+
+.leaderboardUsername {
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+.leaderboardPoints {
+  font-weight: bold;
+  text-align: right;
+  white-space: nowrap;
 }
 
 /* テスト画面 */
@@ -231,7 +298,136 @@ input {
   margin: 20px;
 }
 
-@media (max-width: 500px) {
+/* =========================
+   ユーザー情報
+========================= */
+
+#userInfo {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 20px auto 30px;
+  padding: 15px;
+  max-width: 650px;
+  box-sizing: border-box;
+  background-color: white;
+  border-radius: 12px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+#displayUsername {
+  font-size: 18px;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+#levelInfo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#displayLevel {
+  padding: 6px 12px;
+  background-color: #fff3cd;
+  color: #856404;
+  border-radius: 20px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+/* レベル進捗バー */
+#levelProgressBar {
+  width: 100px;
+  height: 10px;
+  background-color: #e2e8f0;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+#levelProgressFill {
+  width: 0%;
+  height: 100%;
+  background-color: #22c55e;
+  border-radius: 20px;
+  transition: width 0.3s;
+}
+
+/* =========================
+   設定画面
+========================= */
+
+#settingsScreen {
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.settingsSection {
+  margin: 20px auto;
+  padding: 20px;
+  background-color: white;
+  border-radius: 12px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.settingsSection h2 {
+  margin-top: 0;
+  font-size: 20px;
+}
+
+.settingsSection p {
+  line-height: 1.7;
+}
+
+#settingsCurrentUsername {
+  font-size: 18px;
+  font-weight: bold;
+}
+
+#settingsCurrentLevel {
+  font-size: 18px;
+  font-weight: bold;
+  color: #2563eb;
+}
+
+#newUsernameInput {
+  display: block;
+  width: 90%;
+  max-width: 300px;
+  margin: 15px auto;
+  box-sizing: border-box;
+}
+
+/* =========================
+   危険な操作のボタン
+========================= */
+
+.dangerButton {
+  background-color: #dc3545;
+  color: white;
+}
+
+.dangerButton:hover {
+  background-color: #b02a37;
+}
+
+/* =========================
+   メッセージ
+========================= */
+
+#usernameChangeMessage,
+#deleteAccountMessage {
+  font-weight: bold;
+  margin-top: 12px;
+}
+
+/* =========================
+   スマホ対応
+========================= */
+
+@media (max-width: 600px) {
   body {
     padding: 25px 12px;
   }
@@ -264,5 +460,37 @@ input {
 
   .wordListPoints {
     min-width: 35px;
+  }
+
+  #leaderboardSection {
+    padding: 12px;
+  }
+
+  .leaderboardItem {
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 10px;
+  }
+
+  .leaderboardPoints {
+    font-size: 13px;
+  }
+
+  #userInfo {
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  #levelProgressBar {
+    width: 75px;
+  }
+
+  .settingsSection {
+    padding: 15px;
+  }
+
+  .settingsSection h2 {
+    font-size: 18px;
   }
 }
