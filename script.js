@@ -1,3 +1,4 @@
+
 let currentWord;
 let remainingWords = [];
 let selectedWords = [];
@@ -17,6 +18,10 @@ let currentMode = "normal";
 let pointsByWordId = new Map();
 
 let currentLeaderboardType = "level";
+
+// レベル管理
+let currentUserLevel = 1;
+let quizStartingLevel = null;
 
 // 正解音の再生位置
 let correctSoundStreak = 0;
@@ -52,19 +57,16 @@ wrongSound.volume = 1.0;
 // ------------------------------------
 
 async function loadCorrectSound() {
-  // すでに読み込み済みなら何もしない
   if (correctSoundBuffer) {
     return correctSoundBuffer;
   }
 
-  // 読み込み中なら同じ処理を待つ
   if (correctSoundLoadPromise) {
     return correctSoundLoadPromise;
   }
 
   correctSoundLoadPromise = (async function() {
     try {
-      // Web Audio APIを準備
       if (!correctSoundContext) {
         const AudioContextClass =
           window.AudioContext || window.webkitAudioContext;
@@ -76,7 +78,6 @@ async function loadCorrectSound() {
         correctSoundContext = new AudioContextClass();
       }
 
-      // MP3を読み込む
       const response = await fetch(CORRECT_SOUND_PATH);
 
       if (!response.ok) {
@@ -87,11 +88,9 @@ async function loadCorrectSound() {
 
       const audioData = await response.arrayBuffer();
 
-      // MP3をWeb Audio APIで扱える形式に変換
       correctSoundBuffer =
         await correctSoundContext.decodeAudioData(audioData);
 
-      // 8小節分の長さがあるか確認
       const requiredDuration =
         CORRECT_SOUND_BAR_DURATION * CORRECT_SOUND_BARS;
 
@@ -116,10 +115,7 @@ async function loadCorrectSound() {
 
     } catch (error) {
       console.error("正解音の読み込みエラー:", error);
-
-      // 失敗した場合は再読み込みできるようにする
       correctSoundLoadPromise = null;
-
       throw error;
     }
   })();
@@ -131,10 +127,8 @@ async function loadCorrectSound() {
 // 正解音を小節ごとに再生
 // ------------------------------------
 
-
 async function playCorrectSound() {
   try {
-    // 正解音が読み込まれていなければ読み込む
     if (!correctSoundBuffer) {
       await loadCorrectSound();
     }
@@ -143,18 +137,15 @@ async function playCorrectSound() {
       return;
     }
 
-    // AudioContextを再開
     if (correctSoundContext.state === "suspended") {
       await correctSoundContext.resume();
     }
 
-    // 0〜7の順番で再生
     const soundIndex =
       correctSoundStreak % CORRECT_SOUND_BARS;
 
     correctSoundStreak++;
 
-    // MP3全体を8等分
     const barDuration =
       correctSoundBuffer.duration / CORRECT_SOUND_BARS;
 
@@ -169,12 +160,9 @@ async function playCorrectSound() {
 
     const now = correctSoundContext.currentTime;
 
-    // 前の音を短くフェードアウト
     if (currentCorrectSoundSource) {
       try {
         const oldSource = currentCorrectSoundSource;
-
-        // 前の音のGainNodeを取得
         const oldGain = oldSource.gainNode;
 
         if (oldGain) {
@@ -197,13 +185,11 @@ async function playCorrectSound() {
       }
     }
 
-    // 音声ソース
     const source =
       correctSoundContext.createBufferSource();
 
     source.buffer = correctSoundBuffer;
 
-    // 音量調整
     const gainNode =
       correctSoundContext.createGain();
 
@@ -211,10 +197,8 @@ async function playCorrectSound() {
     gainNode.connect(correctSoundContext.destination);
 
     source.gainNode = gainNode;
-
     currentCorrectSoundSource = source;
 
-    // フェードイン・フェードアウト
     const fadeIn = 0.00;
     const fadeOut = 0.001;
 
@@ -225,13 +209,11 @@ async function playCorrectSound() {
 
     gainNode.gain.setValueAtTime(0, now);
 
-    // 始まりを滑らかに
     gainNode.gain.linearRampToValueAtTime(
       0.7,
       now + fadeIn
     );
 
-    // 終わりを滑らかに
     gainNode.gain.setValueAtTime(
       0.7,
       now + fadeOutStart
@@ -251,7 +233,6 @@ async function playCorrectSound() {
       gainNode.disconnect();
     };
 
-    // 指定した小節を再生
     source.start(
       now,
       startOffset,
@@ -272,6 +253,103 @@ async function playCorrectSound() {
   }
 }
 
+// ------------------------------------
+// レベルアップ音・演出
+// ------------------------------------
+
+async function playLevelUpSound() {
+  try {
+    if (!correctSoundBuffer) {
+      await loadCorrectSound();
+    }
+
+    if (!correctSoundContext || !correctSoundBuffer) {
+      return;
+    }
+
+    if (correctSoundContext.state === "suspended") {
+      await correctSoundContext.resume();
+    }
+
+    // MP3の8番目の部分を再生
+    const segmentDuration =
+      correctSoundBuffer.duration / CORRECT_SOUND_BARS;
+
+    const startOffset =
+      segmentDuration * (CORRECT_SOUND_BARS - 1);
+
+    const playDuration = Math.min(
+      segmentDuration,
+      correctSoundBuffer.duration - startOffset
+    );
+
+    const now = correctSoundContext.currentTime;
+
+    const source =
+      correctSoundContext.createBufferSource();
+
+    const gainNode =
+      correctSoundContext.createGain();
+
+    source.buffer = correctSoundBuffer;
+    source.connect(gainNode);
+    gainNode.connect(correctSoundContext.destination);
+
+    gainNode.gain.setValueAtTime(0, now);
+
+    gainNode.gain.linearRampToValueAtTime(
+      0.8,
+      now + Math.min(0.02, playDuration / 4)
+    );
+
+    gainNode.gain.setValueAtTime(
+      0.8,
+      now + Math.max(0.02, playDuration - 0.04)
+    );
+
+    gainNode.gain.linearRampToValueAtTime(
+      0,
+      now + playDuration
+    );
+
+    source.onended = function() {
+      source.disconnect();
+      gainNode.disconnect();
+    };
+
+    source.start(
+      now,
+      startOffset,
+      playDuration
+    );
+
+  } catch (error) {
+    console.error("レベルアップ音の再生エラー:", error);
+  }
+}
+
+function showLevelUp(level) {
+  const overlay = document.getElementById("levelUpOverlay");
+  const number = document.getElementById("levelUpNumber");
+
+  if (!overlay || !number) {
+    console.error("レベルアップ演出用のHTMLがありません。");
+    return;
+  }
+
+  number.textContent = "Lv." + level;
+  overlay.hidden = false;
+
+  playLevelUpSound();
+}
+
+// レベルアップ演出を閉じる
+document.getElementById("levelUpCloseButton")?.addEventListener(
+  "click",
+  function() {
+    document.getElementById("levelUpOverlay").hidden = true;
+  }
+);
 
 // ------------------------------------
 // 不正解音
@@ -313,7 +391,6 @@ function getPoints(word) {
 // ユーザー情報・レベル
 // ------------------------------------
 
-// ユーザー名とレベルを読み込む
 async function loadUserProfile() {
   const {
     data: { user },
@@ -324,11 +401,9 @@ async function loadUserProfile() {
     throw userError || new Error("ユーザー情報を取得できません。");
   }
 
-  // ユーザー名
   const username =
     user.user_metadata?.username || "ユーザー";
 
-  // 経験値
   const { data: stats, error: statsError } =
     await supabaseClient
       .from("user_stats")
@@ -342,10 +417,11 @@ async function loadUserProfile() {
 
   const totalXP = Math.max(0, stats?.total_xp ?? 0);
 
-  // 100ポイントごとにレベルアップ
   const level = Math.floor(totalXP / 100) + 1;
 
-  // 現在のレベル内での進捗（0〜99%）
+  // 現在のレベルを保存
+  currentUserLevel = level;
+
   const levelProgress = totalXP % 100;
   const levelProgressFill = document.getElementById("levelProgressFill");
 
@@ -353,21 +429,18 @@ async function loadUserProfile() {
     levelProgressFill.style.width = levelProgress + "%";
   }
 
-  // ホーム画面
   document.getElementById("displayUsername").textContent =
     username;
 
   document.getElementById("displayLevel").textContent =
     "Lv." + level;
 
-  // 設定画面
   document.getElementById("settingsCurrentUsername").textContent =
     username;
 
   document.getElementById("settingsCurrentLevel").textContent =
     "Lv." + level;
 
-  // ユーザー名変更欄を空にする
   document.getElementById("newUsernameInput").value = "";
 
   return {
@@ -386,7 +459,6 @@ async function loadWordProgress() {
     throw new Error("Supabaseに接続できません。");
   }
 
-  // 48時間経過したポイントを更新
   const { error: decayError } =
     await supabaseClient.rpc("apply_point_decay");
 
@@ -394,7 +466,6 @@ async function loadWordProgress() {
     throw decayError;
   }
 
-  // 777単語のポイントを取得
   const { data, error } =
     await supabaseClient.rpc("get_word_progress");
 
@@ -408,7 +479,6 @@ async function loadWordProgress() {
     pointsByWordId.set(item.word_id, item.points);
   });
 
-  // まだデータがない単語は初期値6
   for (let i = 1; i <= 777; i++) {
     if (!pointsByWordId.has(i)) {
       pointsByWordId.set(i, 6);
@@ -416,7 +486,6 @@ async function loadWordProgress() {
   }
 }
 
-// 解答結果をSupabaseに保存
 async function saveAnswer(word, isCorrect) {
   const wordId = getWordId(word);
 
@@ -444,7 +513,6 @@ async function saveAnswer(word, isCorrect) {
 // 設定画面
 // ------------------------------------
 
-// 設定画面を表示
 async function showSettingsScreen() {
   document.getElementById("homeScreen").hidden = true;
   document.getElementById("settingsScreen").hidden = false;
@@ -459,7 +527,6 @@ async function showSettingsScreen() {
   }
 }
 
-// 設定画面からホームに戻る
 document.getElementById("settingsHomeButton").addEventListener(
   "click",
   function() {
@@ -468,7 +535,6 @@ document.getElementById("settingsHomeButton").addEventListener(
   }
 );
 
-// 設定ボタン
 document.getElementById("settingsButton").addEventListener(
   "click",
   showSettingsScreen
@@ -533,10 +599,8 @@ async function changeUsername() {
 
     message.style.color = "green";
 
-    // 変更後のユーザー情報を再取得
     await loadUserProfile();
 
-    // ランキングも更新
     loadLeaderboard(currentLeaderboardType);
 
   } catch (error) {
@@ -658,7 +722,6 @@ async function deleteAccount() {
       throw new Error(data.error);
     }
 
-    // セッションを終了
     await supabaseClient.auth.signOut();
 
     pointsByWordId.clear();
@@ -724,7 +787,6 @@ async function loadLeaderboard(type = currentLeaderboardType) {
       throw error;
     }
 
-    // 今日・今月のランキングは0ポイント以下を除外
     const displayData =
       type === "daily" || type === "monthly"
         ? data.filter(item => Number(item.points) > 0)
@@ -744,7 +806,6 @@ async function loadLeaderboard(type = currentLeaderboardType) {
       const rank = document.createElement("div");
       rank.className = "leaderboardRank";
 
-      // 日間・月間は除外後の順位を詰めて表示
       rank.textContent =
         (type === "level" ? item.rank : index + 1) + "位";
 
@@ -777,7 +838,6 @@ async function loadLeaderboard(type = currentLeaderboardType) {
   }
 }
 
-// ランキング切り替え
 document.querySelectorAll(".leaderboardTab").forEach(tab => {
   tab.addEventListener("click", function() {
     loadLeaderboard(this.dataset.type);
@@ -884,24 +944,6 @@ function createGroupButtons() {
 // 単語一覧
 // ------------------------------------
 
-function getPointColor(points) {
-  const colors = {
-    0: "#164eaa",
-    1: "#2563c7",
-    2: "#4384df",
-    3: "#69a3ec",
-    4: "#91bdf2",
-    5: "#c0d9f7",
-    6: "#ffffff",
-    7: "#ffc8c8",
-    8: "#ff8a8a",
-    9: "#ff7474",
-    10: "#ff6969"
-  };
-
-  return colors[points] || "#ffffff";
-}
-
 function showWordList(groupNumber) {
   currentGroup = groupNumber;
 
@@ -922,11 +964,8 @@ function showWordList(groupNumber) {
     "習得単語：" + masteredCount + "/111語";
 
   groupWords.forEach((word, index) => {
-    const points = getPoints(word);
-
     const item = document.createElement("div");
     item.className = "wordListItem";
-    item.style.backgroundColor = getPointColor(points);
 
     const wordArea = document.createElement("div");
 
@@ -941,17 +980,7 @@ function showWordList(groupNumber) {
     wordArea.appendChild(english);
     wordArea.appendChild(japanese);
 
-    const pointArea = document.createElement("div");
-    pointArea.className = "wordListPoints";
-    pointArea.textContent = points + " pt";
-
-    if (points <= 2 || points >= 10) {
-      pointArea.style.color = "white";
-    }
-
     item.appendChild(wordArea);
-    item.appendChild(pointArea);
-
     list.appendChild(item);
   });
 
@@ -959,7 +988,6 @@ function showWordList(groupNumber) {
   document.getElementById("wordListScreen").hidden = false;
 }
 
-// 単語一覧から戻る
 document.getElementById("wordListHomeButton").addEventListener(
   "click",
   function() {
@@ -995,7 +1023,6 @@ function startGroup(groupNumber) {
   startQuiz();
 }
 
-// チャプター内の苦手単語
 function startWeakReview(groupNumber) {
   currentGroup = groupNumber;
 
@@ -1020,7 +1047,6 @@ function startWeakReview(groupNumber) {
   startQuiz();
 }
 
-// 全チャプターの苦手単語
 function startAllWeakReview() {
   selectedWords = words.filter(word => {
     return getPoints(word) < 8;
@@ -1086,7 +1112,6 @@ function showQuestion() {
   document.getElementById("quizMode").textContent =
     modeNames[currentMode];
 
-  // 日本語訳が重複しない選択肢を作る
   const shuffledWrongWords = shuffle(
     words.filter(word => word !== currentWord)
   );
@@ -1194,12 +1219,8 @@ async function checkAnswer(selectedWord, selectedButton) {
   document.getElementById("score").textContent =
     "正解数：" + score;
 
-  // Supabaseへポイントを保存
   try {
-    const newPoints = await saveAnswer(currentWord, isCorrect);
-
-    document.getElementById("feedback").textContent +=
-      "（単語ポイント：" + newPoints + " pt）";
+    await saveAnswer(currentWord, isCorrect);
 
     // 経験値・レベルも更新
     try {
@@ -1310,6 +1331,9 @@ function showResult() {
 function startQuiz() {
   clearTimeout(nextQuestionTimer);
 
+  // テスト開始時点のレベルを記録
+  quizStartingLevel = currentUserLevel;
+
   remainingWords = shuffle(selectedWords);
   wrongWords = [];
   answerHistory = [];
@@ -1319,10 +1343,8 @@ function startQuiz() {
   finished = false;
   answered = false;
 
-  // 新しいテストでは最初の音から始める
   correctSoundStreak = 0;
 
-  // 正解音を先に読み込んでおく
   loadCorrectSound().catch(error => {
     console.error("正解音の事前読み込みに失敗:", error);
   });
@@ -1336,11 +1358,13 @@ function startQuiz() {
   showQuestion();
 }
 
-// 間違えた単語だけを復習
 function startReview() {
   if (wrongWords.length === 0) return;
 
   clearTimeout(nextQuestionTimer);
+
+  // 復習開始時点のレベルを記録
+  quizStartingLevel = currentUserLevel;
 
   selectedWords = [...wrongWords];
   remainingWords = shuffle([...wrongWords]);
@@ -1355,7 +1379,6 @@ function startReview() {
   isReviewing = true;
   currentMode = "review";
 
-  // 復習も最初の音から始める
   correctSoundStreak = 0;
 
   document.getElementById("resultScreen").hidden = true;
@@ -1367,7 +1390,10 @@ function startReview() {
   showQuestion();
 }
 
+// ------------------------------------
 // 次の問題へ
+// ------------------------------------
+
 document.getElementById("nextButton").addEventListener(
   "click",
   function() {
@@ -1377,26 +1403,55 @@ document.getElementById("nextButton").addEventListener(
   }
 );
 
+// ------------------------------------
 // 履歴画面の復習ボタン
+// ------------------------------------
+
 document.getElementById("resultReviewButton").addEventListener(
   "click",
   startReview
 );
 
-// 履歴画面から終了
+// ------------------------------------
+// 履歴画面からホームへ
+// ------------------------------------
+
 document.getElementById("resultHomeButton").addEventListener(
   "click",
-  function() {
+  async function() {
+    const startingLevel = quizStartingLevel;
+    let latestProfile = null;
+
+    // 最新のレベルを取得
+    try {
+      latestProfile = await loadUserProfile();
+    } catch (error) {
+      console.error("レベル確認エラー:", error);
+    }
+
     document.getElementById("resultScreen").hidden = true;
     showHomeScreen();
 
     finished = false;
     answered = false;
     isReviewing = false;
+    quizStartingLevel = null;
+
+    // レベルが上がっていた場合のみ演出
+    if (
+      latestProfile &&
+      startingLevel !== null &&
+      latestProfile.level > startingLevel
+    ) {
+      showLevelUp(latestProfile.level);
+    }
   }
 );
 
+// ------------------------------------
 // テスト中の終了ボタン
+// ------------------------------------
+
 document.getElementById("homeButton").addEventListener(
   "click",
   function() {
@@ -1477,16 +1532,13 @@ function showHomeScreen() {
 
   createGroupButtons();
 
-  // ユーザー情報を読み込む
   loadUserProfile().catch(error => {
     console.error("ユーザー情報取得エラー:", error);
   });
 
-  // ランキングを読み込む
   loadLeaderboard(currentLeaderboardType);
 }
 
-// ログイン・新規登録
 async function authenticate(action) {
   const username =
     document.getElementById("usernameInput").value.trim().toLowerCase();
@@ -1543,7 +1595,6 @@ async function authenticate(action) {
 
     await loadWordProgress();
 
-    // 正解音を読み込んでおく
     loadCorrectSound().catch(error => {
       console.error("正解音の読み込みエラー:", error);
     });
@@ -1563,7 +1614,6 @@ async function authenticate(action) {
   }
 }
 
-// ログインボタン
 document.getElementById("loginButton").addEventListener(
   "click",
   function() {
@@ -1571,7 +1621,6 @@ document.getElementById("loginButton").addEventListener(
   }
 );
 
-// 新規登録ボタン
 document.getElementById("signupButton").addEventListener(
   "click",
   function() {
@@ -1590,7 +1639,6 @@ async function initializeApp() {
     return;
   }
 
-  // 正解音を事前に読み込む
   loadCorrectSound().catch(error => {
     console.error("正解音の読み込みエラー:", error);
   });

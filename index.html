@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -193,6 +194,34 @@
     </div>
 
     <div id="historyList"></div>
+  </div>
+
+  <!-- レベルアップ演出 -->
+  <div id="levelUpOverlay" hidden>
+    <div
+      id="levelUpCard"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="levelUpTitle"
+    >
+      <div class="levelUpSparkles" aria-hidden="true">
+        ✦ ✧ ✦
+      </div>
+
+      <p id="levelUpTitle" class="levelUpLabel">
+        LEVEL UP!
+      </p>
+
+      <p id="levelUpNumber">Lv.2</p>
+
+      <p class="levelUpMessage">
+        新しいレベルに到達しました！
+      </p>
+
+      <button id="levelUpCloseButton">
+        ホームへ
+      </button>
+    </div>
   </div>
 
   <!-- JavaScript -->
