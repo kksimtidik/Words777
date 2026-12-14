@@ -755,12 +755,16 @@ document.getElementById("deleteAccountButton").addEventListener(
   deleteAccount
 );
 
+
 // ------------------------------------
 // ランキング
 // ------------------------------------
 
+let isLevelLeaderboardExpanded = false;
+
 async function loadLeaderboard(type = currentLeaderboardType) {
   currentLeaderboardType = type;
+  isLevelLeaderboardExpanded = false;
 
   const list = document.getElementById("leaderboardList");
   const message = document.getElementById("leaderboardMessage");
@@ -776,6 +780,9 @@ async function loadLeaderboard(type = currentLeaderboardType) {
 
   list.innerHTML = "";
   message.textContent = "ランキングを読み込み中...";
+
+  // 以前のボタンを削除
+  document.getElementById("leaderboardToggleButton")?.remove();
 
   try {
     const { data, error } =
@@ -797,38 +804,138 @@ async function loadLeaderboard(type = currentLeaderboardType) {
       return;
     }
 
+    // ログイン中のユーザーを取得
+    const { data: userData, error: userError } =
+      await supabaseClient.auth.getUser();
+
+    if (userError) {
+      throw userError;
+    }
+
+    const currentUser = userData.user;
+
+    const currentUsername =
+      currentUser?.user_metadata?.username?.toLowerCase();
+
+    // 自分のランキングデータを探す
+    const myRankingIndex = type === "level"
+      ? displayData.findIndex(item =>
+          (item.user_id && item.user_id === currentUser?.id) ||
+          (
+            currentUsername &&
+            item.username?.toLowerCase() === currentUsername
+          )
+        )
+      : -1;
+
+    const myRanking =
+      myRankingIndex >= 0
+        ? displayData[myRankingIndex]
+        : null;
+
     message.textContent = "";
 
-    displayData.forEach((item, index) => {
-      const row = document.createElement("div");
-      row.className = "leaderboardItem";
+    // ランキングを描画する関数
+    function renderRanking() {
+      list.innerHTML = "";
 
-      const rank = document.createElement("div");
-      rank.className = "leaderboardRank";
+      let rowsToDisplay;
 
-      rank.textContent =
-        (type === "level" ? item.rank : index + 1) + "位";
+      if (type === "level" && !isLevelLeaderboardExpanded) {
+        // 最初は上位5人
+        rowsToDisplay = displayData.slice(0, 5
+        );
 
-      const username = document.createElement("div");
-      username.className = "leaderboardUsername";
-      username.textContent = item.username;
-
-      const points = document.createElement("div");
-      points.className = "leaderboardPoints";
-
-      if (type === "level") {
-        points.textContent =
-          "Lv." + item.level;
+        // 自分が3位以内にいなければ自分も追加
+        if (
+          myRanking &&
+          !rowsToDisplay.includes(myRanking)
+        ) {
+          rowsToDisplay.push(myRanking);
+        }
       } else {
-        points.textContent = item.points + " pt";
+        // 全員表示
+        rowsToDisplay = displayData;
       }
 
-      row.appendChild(rank);
-      row.appendChild(username);
-      row.appendChild(points);
+      rowsToDisplay.forEach((item, index) => {
+        const row = document.createElement("div");
+        row.className = "leaderboardItem";
 
-      list.appendChild(row);
-    });
+        // 自分の行を強調
+        if (
+          type === "level" &&
+          myRanking &&
+          item === myRanking
+        ) {
+          row.classList.add("currentUser");
+        }
+
+        const rank = document.createElement("div");
+        rank.className = "leaderboardRank";
+
+        rank.textContent =
+          type === "level"
+            ? item.rank + "位"
+            : index + 1 + "位";
+
+        const username = document.createElement("div");
+        username.className = "leaderboardUsername";
+        username.textContent = item.username;
+
+        const points = document.createElement("div");
+        points.className = "leaderboardPoints";
+
+        if (type === "level") {
+          points.textContent = "Lv." + item.level;
+        } else {
+          points.textContent = item.points + " pt";
+        }
+
+        row.appendChild(rank);
+        row.appendChild(username);
+        row.appendChild(points);
+
+        list.appendChild(row);
+      });
+
+      // レベルランキングだけ表示切り替えボタンを設置
+      if (type === "level" && displayData.length > 3) {
+        let toggleButton =
+          document.getElementById("leaderboardToggleButton");
+
+        if (!toggleButton) {
+          toggleButton = document.createElement("button");
+          toggleButton.id = "leaderboardToggleButton";
+          toggleButton.className = "grayButton";
+          toggleButton.style.display = "block";
+          toggleButton.style.margin = "18px auto";
+
+          list.insertAdjacentElement(
+            "afterend",
+            toggleButton
+          );
+        }
+
+        toggleButton.textContent =
+          isLevelLeaderboardExpanded
+            ? "閉じる"
+            : "全員を表示";
+
+        toggleButton.onclick = () => {
+          isLevelLeaderboardExpanded =
+            !isLevelLeaderboardExpanded;
+
+          renderRanking();
+        };
+      } else {
+        document.getElementById(
+          "leaderboardToggleButton"
+        )?.remove();
+      }
+    }
+
+    renderRanking();
 
   } catch (error) {
     console.error("ランキング取得エラー:", error);

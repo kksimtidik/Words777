@@ -158,6 +158,12 @@ input {
   white-space: nowrap;
 }
 
+/* 自分のランキング行 */
+.leaderboardItem.currentUser {
+  background-color: #fff1f2;
+  border-color: #fecdd3;
+}
+
 /* テスト画面 */
 #question {
   font-size: 40px;
