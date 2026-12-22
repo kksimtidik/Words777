@@ -17,6 +17,9 @@ let nextQuestionTimer = null;
 let currentMode = "normal";
 let pointsByWordId = new Map();
 
+// 忘却曲線・復習スケジュール
+let reviewScheduleByWordId = new Map();
+
 let currentLeaderboardType = "level";
 
 // レベル管理
@@ -388,6 +391,103 @@ function getPoints(word) {
 }
 
 // ------------------------------------
+// 忘却曲線・復習間隔
+// ------------------------------------
+
+// 連続正解数に応じた復習間隔
+function getReviewInterval(consecutiveCorrect) {
+  if (consecutiveCorrect <= 0) return 1;
+  if (consecutiveCorrect === 1) return 3;
+  if (consecutiveCorrect === 2) return 7;
+  if (consecutiveCorrect === 3) return 14;
+  if (consecutiveCorrect === 4) return 30;
+
+  return 45;
+}
+
+// 次の復習日時を計算
+function calculateNextReviewDate(intervalDays) {
+  const nextDate = new Date();
+
+  nextDate.setDate(
+    nextDate.getDate() + intervalDays
+  );
+
+  return nextDate.toISOString();
+}
+
+// 復習期限を過ぎた単語かどうか
+function isReviewDue(word) {
+  const wordId = getWordId(word);
+  const schedule = reviewScheduleByWordId.get(wordId);
+
+  // まだ一度も学習していない単語は対象外
+  if (!schedule || !schedule.nextReviewAt) {
+    return false;
+  }
+
+  return new Date(schedule.nextReviewAt).getTime() <= Date.now();
+}
+
+// 通常テスト用：復習期限を過ぎた単語を混ぜる
+function createNormalQuizOrder(wordList) {
+  const dueWords = [];
+  const regularWords = [];
+
+  wordList.forEach(word => {
+    if (isReviewDue(word)) {
+      dueWords.push(word);
+    } else {
+      regularWords.push(word);
+    }
+  });
+
+  // 復習期限を過ぎた時間が長い順
+  dueWords.sort((a, b) => {
+    const aSchedule =
+      reviewScheduleByWordId.get(getWordId(a));
+
+    const bSchedule =
+      reviewScheduleByWordId.get(getWordId(b));
+
+    return (
+      new Date(aSchedule.nextReviewAt).getTime() -
+      new Date(bSchedule.nextReviewAt).getTime()
+    );
+  });
+
+  // 通常単語はランダムにする
+  const shuffledRegularWords = shuffle(regularWords);
+
+  // 復習対象と通常単語を交互に混ぜる
+  const result = [];
+  const maxLength = Math.max(
+    dueWords.length,
+    shuffledRegularWords.length
+  );
+
+  for (let i = 0; i < maxLength; i++) {
+    if (i < shuffledRegularWords.length) {
+      result.push(shuffledRegularWords[i]);
+    }
+
+    if (i < dueWords.length) {
+      result.push(dueWords[i]);
+    }
+  }
+
+  console.log(
+    "通常テストの出題順を作成しました。",
+    "復習対象:",
+    dueWords.length,
+    "通常単語:",
+    shuffledRegularWords.length
+  );
+
+  return result;
+}
+
+// ------------------------------------
 // ユーザー情報・レベル
 // ------------------------------------
 
@@ -419,7 +519,6 @@ async function loadUserProfile() {
 
   const level = Math.floor(totalXP / 100) + 1;
 
-  // 現在のレベルを保存
   currentUserLevel = level;
 
   const levelProgress = totalXP % 100;
@@ -451,7 +550,7 @@ async function loadUserProfile() {
 }
 
 // ------------------------------------
-// Supabaseのポイント管理
+// Supabaseのポイント・復習予定管理
 // ------------------------------------
 
 async function loadWordProgress() {
@@ -459,6 +558,7 @@ async function loadWordProgress() {
     throw new Error("Supabaseに接続できません。");
   }
 
+  // 旧ポイント減少処理はSQL側で無効化済み
   const { error: decayError } =
     await supabaseClient.rpc("apply_point_decay");
 
@@ -474,16 +574,30 @@ async function loadWordProgress() {
   }
 
   pointsByWordId.clear();
+  reviewScheduleByWordId.clear();
 
   data.forEach(item => {
     pointsByWordId.set(item.word_id, item.points);
+
+    reviewScheduleByWordId.set(item.word_id, {
+      consecutiveCorrect: item.consecutive_correct ?? 0,
+      intervalDays: item.interval_days ?? 1,
+      nextReviewAt: item.next_review_at ?? null
+    });
   });
 
+  // まだ記録のない単語は初期ポイント6として扱う
   for (let i = 1; i <= 777; i++) {
     if (!pointsByWordId.has(i)) {
       pointsByWordId.set(i, 6);
     }
   }
+
+  console.log(
+    "学習データを読み込みました。",
+    "記録済み単語数:",
+    data.length
+  );
 }
 
 async function saveAnswer(word, isCorrect) {
@@ -505,6 +619,31 @@ async function saveAnswer(word, isCorrect) {
   }
 
   pointsByWordId.set(wordId, data);
+
+  // ローカルの復習予定も更新する
+  // これにより、同じログイン中に再テストしても
+  // 古い復習予定が残らない
+  const previousSchedule =
+    reviewScheduleByWordId.get(wordId);
+
+  const previousConsecutive =
+    previousSchedule?.consecutiveCorrect ?? 0;
+
+  const newConsecutive = isCorrect
+    ? previousConsecutive + 1
+    : 0;
+
+  const intervalDays =
+    getReviewInterval(newConsecutive);
+
+  const nextReviewAt =
+    calculateNextReviewDate(intervalDays);
+
+  reviewScheduleByWordId.set(wordId, {
+    consecutiveCorrect: newConsecutive,
+    intervalDays: intervalDays,
+    nextReviewAt: nextReviewAt
+  });
 
   return data;
 }
@@ -641,6 +780,7 @@ async function logout() {
     }
 
     pointsByWordId.clear();
+    reviewScheduleByWordId.clear();
 
     showLoginScreen();
 
@@ -725,6 +865,7 @@ async function deleteAccount() {
     await supabaseClient.auth.signOut();
 
     pointsByWordId.clear();
+    reviewScheduleByWordId.clear();
 
     message.textContent = "アカウントを削除しました。";
     message.style.color = "green";
@@ -755,7 +896,6 @@ document.getElementById("deleteAccountButton").addEventListener(
   deleteAccount
 );
 
-
 // ------------------------------------
 // ランキング
 // ------------------------------------
@@ -781,7 +921,6 @@ async function loadLeaderboard(type = currentLeaderboardType) {
   list.innerHTML = "";
   message.textContent = "ランキングを読み込み中...";
 
-  // 以前のボタンを削除
   document.getElementById("leaderboardToggleButton")?.remove();
 
   try {
@@ -804,7 +943,6 @@ async function loadLeaderboard(type = currentLeaderboardType) {
       return;
     }
 
-    // ログイン中のユーザーを取得
     const { data: userData, error: userError } =
       await supabaseClient.auth.getUser();
 
@@ -817,7 +955,6 @@ async function loadLeaderboard(type = currentLeaderboardType) {
     const currentUsername =
       currentUser?.user_metadata?.username?.toLowerCase();
 
-    // 自分のランキングデータを探す
     const myRankingIndex = type === "level"
       ? displayData.findIndex(item =>
           (item.user_id && item.user_id === currentUser?.id) ||
@@ -835,18 +972,14 @@ async function loadLeaderboard(type = currentLeaderboardType) {
 
     message.textContent = "";
 
-    // ランキングを描画する関数
     function renderRanking() {
       list.innerHTML = "";
 
       let rowsToDisplay;
 
       if (type === "level" && !isLevelLeaderboardExpanded) {
-        // 最初は上位5人
-        rowsToDisplay = displayData.slice(0, 5
-        );
+        rowsToDisplay = displayData.slice(0, 5);
 
-        // 自分が3位以内にいなければ自分も追加
         if (
           myRanking &&
           !rowsToDisplay.includes(myRanking)
@@ -854,7 +987,6 @@ async function loadLeaderboard(type = currentLeaderboardType) {
           rowsToDisplay.push(myRanking);
         }
       } else {
-        // 全員表示
         rowsToDisplay = displayData;
       }
 
@@ -862,7 +994,6 @@ async function loadLeaderboard(type = currentLeaderboardType) {
         const row = document.createElement("div");
         row.className = "leaderboardItem";
 
-        // 自分の行を強調
         if (
           type === "level" &&
           myRanking &&
@@ -899,7 +1030,6 @@ async function loadLeaderboard(type = currentLeaderboardType) {
         list.appendChild(row);
       });
 
-      // レベルランキングだけ表示切り替えボタンを設置
       if (type === "level" && displayData.length > 3) {
         let toggleButton =
           document.getElementById("leaderboardToggleButton");
@@ -1329,7 +1459,6 @@ async function checkAnswer(selectedWord, selectedButton) {
   try {
     await saveAnswer(currentWord, isCorrect);
 
-    // 経験値・レベルも更新
     try {
       await loadUserProfile();
     } catch (profileError) {
@@ -1438,10 +1567,15 @@ function showResult() {
 function startQuiz() {
   clearTimeout(nextQuestionTimer);
 
-  // テスト開始時点のレベルを記録
   quizStartingLevel = currentUserLevel;
 
-  remainingWords = shuffle(selectedWords);
+  // 通常テストだけ、復習期限を過ぎた単語を自動で混ぜる
+  if (currentMode === "normal") {
+    remainingWords = createNormalQuizOrder(selectedWords);
+  } else {
+    remainingWords = shuffle(selectedWords);
+  }
+
   wrongWords = [];
   answerHistory = [];
 
@@ -1470,7 +1604,6 @@ function startReview() {
 
   clearTimeout(nextQuestionTimer);
 
-  // 復習開始時点のレベルを記録
   quizStartingLevel = currentUserLevel;
 
   selectedWords = [...wrongWords];
@@ -1529,7 +1662,6 @@ document.getElementById("resultHomeButton").addEventListener(
     const startingLevel = quizStartingLevel;
     let latestProfile = null;
 
-    // 最新のレベルを取得
     try {
       latestProfile = await loadUserProfile();
     } catch (error) {
@@ -1544,7 +1676,6 @@ document.getElementById("resultHomeButton").addEventListener(
     isReviewing = false;
     quizStartingLevel = null;
 
-    // レベルが上がっていた場合のみ演出
     if (
       latestProfile &&
       startingLevel !== null &&
@@ -1763,7 +1894,7 @@ async function initializeApp() {
       await loadWordProgress();
       showHomeScreen();
     } catch (progressError) {
-      console.error("ポイント読み込みエラー:", progressError);
+      console.error("学習データ読み込みエラー:", progressError);
       alert("学習データを読み込めませんでした。再読み込みしてください。");
       showLoginScreen();
     }
