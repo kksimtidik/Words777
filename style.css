@@ -90,7 +90,7 @@ input {
   background-color: #64748b;
 }
 
-/* 全チャプターの苦手単語ボタン */
+/* 全チャプターの未習得単語ボタン */
 #weakAllButton {
   display: block;
   margin: 25px auto 35px;

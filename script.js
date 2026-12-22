@@ -1131,7 +1131,7 @@ function createGroupButtons() {
 
     const weakText = document.createElement("p");
     weakText.className = "progressText";
-    weakText.textContent = "苦手単語：" + weakCount + "語";
+    weakText.textContent = "未習得単語：" + weakCount + "語";
 
     const startButton = document.createElement("button");
     startButton.textContent = "テスト開始";
@@ -1141,7 +1141,7 @@ function createGroupButtons() {
 
     const weakButton = document.createElement("button");
     weakButton.className = "weakButton";
-    weakButton.textContent = "苦手単語を復習";
+    weakButton.textContent = "未習得単語を学習";
     weakButton.disabled = weakCount === 0;
     weakButton.addEventListener("click", function() {
       startWeakReview(i);
@@ -1172,7 +1172,7 @@ function createGroupButtons() {
 
   const weakAllButton = document.getElementById("weakAllButton");
   weakAllButton.textContent =
-    "全チャプターの苦手単語を復習（" + allWeakCount + "語）";
+    "全チャプターの未習得単語を学習（" + allWeakCount + "語）";
 
   weakAllButton.disabled = allWeakCount === 0;
 }
@@ -1271,7 +1271,7 @@ function startWeakReview(groupNumber) {
   });
 
   if (selectedWords.length === 0) {
-    alert("このチャプターに苦手単語はありません！");
+    alert("このチャプターに未習得単語はありません！");
     return;
   }
 
@@ -1290,7 +1290,7 @@ function startAllWeakReview() {
   });
 
   if (selectedWords.length === 0) {
-    alert("苦手単語はありません！");
+    alert("未習得単語はありません！");
     return;
   }
 
@@ -1343,7 +1343,7 @@ function showQuestion() {
   const modeNames = {
     normal: "通常テスト",
     review: "間違えた単語の復習",
-    weak: "苦手単語の復習"
+    weak: "未習得単語の学習"
   };
 
   document.getElementById("quizMode").textContent =
@@ -1507,7 +1507,7 @@ function showResult() {
   const historyList = document.getElementById("historyList");
 
   if (currentMode === "weak") {
-    resultTitle.textContent = "苦手単語の解答履歴";
+    resultTitle.textContent = "未習得単語の解答履歴";
   } else if (currentMode === "review") {
     resultTitle.textContent = "復習の解答履歴";
   } else {
