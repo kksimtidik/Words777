@@ -283,8 +283,18 @@ input {
   padding: 12px 15px;
   margin-bottom: 6px;
   background-color: white;
-  border: 1px solid #ddd;
+  border: 1px solid rgba(0, 0, 0, 0.12);
   border-radius: 8px;
+  transition: background-color 0.2s;
+}
+
+.wordListEnglish {
+  font-weight: bold;
+}
+
+.wordListJapanese {
+  color: #444;
+  margin-top: 4px;
 }
 
 .wordListEnglish {

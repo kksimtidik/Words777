@@ -391,6 +391,33 @@ function getPoints(word) {
 }
 
 // ------------------------------------
+// 学習ポイントに応じた色設定
+// ------------------------------------
+
+const WORD_POINT_COLORS = {
+  0: "#164eaa",
+  1: "#2563c7",
+  2: "#4384df",
+  3: "#69a3ec",
+  4: "#91bdf2",
+  5: "#c0d9f7",
+  6: "#ffffff",
+  7: "#ffc8c8",
+  8: "#ff8a8a",
+  9: "#ff7474",
+  10: "#ff6969"
+};
+
+function getWordPointColor(word) {
+  const points = Math.max(
+    0,
+    Math.min(10, Number(getPoints(word)))
+  );
+
+  return WORD_POINT_COLORS[points] ?? "#ffffff";
+}
+
+// ------------------------------------
 // 忘却曲線・復習間隔
 // ------------------------------------
 
@@ -1201,18 +1228,35 @@ function showWordList(groupNumber) {
     "習得単語：" + masteredCount + "/111語";
 
   groupWords.forEach((word, index) => {
+    const points = getPoints(word);
+
     const item = document.createElement("div");
     item.className = "wordListItem";
+
+    // 学習ポイントに応じた背景色
+    item.style.backgroundColor = getWordPointColor(word);
+
+    // 濃い背景では文字を白くする
+    if (points <= 2) {
+      item.style.color = "#ffffff";
+    } else {
+      item.style.color = "#222222";
+    }
 
     const wordArea = document.createElement("div");
 
     const english = document.createElement("div");
     english.className = "wordListEnglish";
-    english.textContent = (start + index + 1) + ". " + word.english;
+    english.textContent =
+      (start + index + 1) + ". " + word.english;
 
     const japanese = document.createElement("div");
     japanese.className = "wordListJapanese";
     japanese.textContent = word.japanese;
+
+    // 日本語の文字色も背景に合わせる
+    japanese.style.color =
+      points <= 2 ? "#ffffff" : "#444444";
 
     wordArea.appendChild(english);
     wordArea.appendChild(japanese);
