@@ -39,7 +39,8 @@
   <!-- チャプター選択画面 -->
   <div id="homeScreen" hidden>
     <h1>Words777</h1>
-    <p>Ver:1.0.6</p>
+    <p>Ver:1.0.7</p>
+
     <!-- ユーザー情報 -->
     <div id="userInfo">
       <span id="displayUsername">ユーザー名</span>
@@ -55,6 +56,11 @@
         設定
       </button>
     </div>
+
+    <!-- このサイトについて -->
+    <button id="aboutButton" class="grayerButton">
+      このサイトについて
+    </button>
 
     <!-- ランキング -->
     <div id="leaderboardSection">
@@ -85,6 +91,90 @@
     <button id="weakAllButton" class="weakButton">
       全チャプターの未習得単語を学習
     </button>
+
+  </div>
+
+  <!-- このサイトについて画面 -->
+  <div id="aboutScreen" hidden>
+
+    <h1>Words777</h1>
+    <h2>このサイトについて</h2>
+
+    <div class="aboutSection">
+      <h2>Words777とは？</h2>
+
+      <p>
+        Words777は、大学入学共通テストレベルの英単語を
+        効率よく習得することを目的とした英単語学習サイトです。
+        東進の「高速基礎マスター」のオマージュです。
+      </p>
+
+      <p>
+        全777単語を収録し、基礎的な単語から難易度の高い単語まで、
+        段階的に学習できるように構成されています。
+      </p>
+    </div>
+
+    <div class="aboutSection">
+      <h2>習熟度の管理について</h2>
+
+      <p>
+        Words777では、各単語の解答結果を記録し、
+        単語ごとの習熟度を管理しています。
+      </p>
+
+      <p>
+        正解・不正解によって習得度が変動し、
+        学習状況に応じて復習の必要性が判断されます。
+      </p>
+
+      <p>
+        また、一定期間学習していない単語は
+        忘却曲線に基づいて、習得度が減少するため
+        定期的な復習を行えます。
+      </p>
+    </div>
+
+    <div class="aboutSection">
+      <h2>おすすめの学習方法</h2>
+
+      <h3>① チャプター１のテストを開始</h3>
+      <p>
+        とりあえず１からやってみる。
+        111単語の途中でやめるにしても、すぐに復習し間違えた単語をなくしましょう。
+      </p>
+
+      <h3>② チャプター２、３、４、、、へ</h3>
+      <p>
+        通学途中、寝る前など暇な時間にどんどん進めていきましょう。
+      </p>
+
+      <h3>③ 数日後</h3>
+      <p>
+        日がたつと習得度が減少し、未習得単語が現れます。
+        未習得単語をなくしていきましょう。
+      </p>
+    </div>
+
+    <div class="aboutSection aboutMessage">
+      <h2>最後に</h2>
+
+      <p>
+        英単語の習得には、繰り返し学習することが重要です。
+      </p>
+
+      <p>
+        一度覚えた単語も復習しながら、
+        777単語すべての習得を目指しましょう！
+      </p>
+
+      <h2>Let's master 777 words!</h2>
+    </div>
+
+    <button id="aboutHomeButton" class="grayButton">
+      ホームに戻る
+    </button>
+
   </div>
 
   <!-- 設定画面 -->
@@ -228,6 +318,21 @@
   <script src="supabase.js"></script>
   <script src="words.js"></script>
   <script src="script.js"></script>
+
+  <!-- このサイトについて画面の切り替え -->
+  <script>
+    document.getElementById("aboutButton").addEventListener("click", () => {
+      document.getElementById("homeScreen").hidden = true;
+      document.getElementById("aboutScreen").hidden = false;
+      window.scrollTo(0, 0);
+    });
+
+    document.getElementById("aboutHomeButton").addEventListener("click", () => {
+      document.getElementById("aboutScreen").hidden = true;
+      document.getElementById("homeScreen").hidden = false;
+      window.scrollTo(0, 0);
+    });
+  </script>
 
 </body>
 </html>

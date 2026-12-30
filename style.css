@@ -90,6 +90,10 @@ input {
   background-color: #64748b;
 }
 
+.grayerButton {
+  background-color: #8a98ae;
+}
+
 /* 全チャプターの未習得単語ボタン */
 #weakAllButton {
   display: block;
@@ -600,4 +604,65 @@ input {
   .levelUpSparkles {
     animation: none;
   }
+}
+
+
+/* このサイトについて */
+#aboutScreen {
+  max-width: 700px;
+  margin: 0 auto;
+  padding-bottom: 30px;
+}
+
+.aboutSection {
+  background-color: white;
+  padding: 22px;
+  margin: 20px 0;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  text-align: left;
+}
+
+.aboutSection h2 {
+  color: #2563eb;
+  margin-top: 0;
+  border-bottom: 2px solid #e5edfa;
+  padding-bottom: 10px;
+}
+
+.aboutSection h3 {
+  color: #2563eb;
+  margin-top: 24px;
+  margin-bottom: 8px;
+}
+
+.aboutSection p {
+  line-height: 1.9;
+  color: #333;
+}
+
+.aboutNumber {
+  color: #2563eb;
+  font-size: 36px;
+  font-weight: bold;
+  margin-top: 15px;
+}
+
+.aboutMessage {
+  text-align: center;
+  background-color: #eef4ff;
+}
+
+#aboutButton {
+  display: block;
+  width: 100%;
+  max-width: 350px;
+  margin: 25px auto;
+}
+
+#aboutHomeButton {
+  display: block;
+  width: 100%;
+  max-width: 350px;
+  margin: 25px auto;
 }
